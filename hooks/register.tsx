@@ -154,17 +154,16 @@ export function moverAviso(armado: string | undefined, nuevo: string, ahora: num
   return isNaN(a) || a <= ahora || Date.parse(nuevo) > a
 }
 
-async function idTarea($: EngineInterface): Promise<string> {
+// { "tarea": "trig_..." } o { "tareas": ["trig_a", "trig_b"] }: una por cuenta;
+// se prueban en orden y vale la primera que exista en la cuenta abierta
+async function idsTarea($: EngineInterface): Promise<string[]> {
   const c = await casa($)
-  for (const f of ['toolkit-aviso.json']) {
-    try {
-      const t = (JSON.parse(await $.fs.read(`${c}/.claude/${f}`)) as { tarea?: string }).tarea
-      if (t) return t
-    } catch {
-      // sin archivo
-    }
+  try {
+    const j = JSON.parse(await $.fs.read(`${c}/.claude/toolkit-aviso.json`)) as { tarea?: string; tareas?: string[] }
+    return [...(j.tareas ?? []), ...(j.tarea ? [j.tarea] : [])].filter((t, i, a) => t && a.indexOf(t) === i)
+  } catch {
+    return [] // sin archivo
   }
-  return ''
 }
 
 // programa la tarea en la nube para t + 2 min; devuelve el texto para la persona
@@ -172,10 +171,15 @@ async function programar($: EngineInterface, t: number, forzar: boolean): Promis
   const cuandoISO = new Date(t + 120000).toISOString().replace(/\.\d{3}Z$/, 'Z')
   const armado = (await $.store.get('aviso-armado')) as string | undefined
   if (!forzar && !moverAviso(armado, cuandoISO, await $.clock.now())) return null
-  const tarea = await idTarea($)
-  if (!tarea) return forzar ? 'Toolkit: falta ~/.claude/toolkit-aviso.json con el id de la tarea' : null
-  const r = await $.tool.call({ tool: 'RemoteTrigger', action: 'update', trigger_id: tarea, body: { run_once_at: cuandoISO, enabled: true } })
-  if (r.deny || r.isError) return 'Toolkit: no se pudo programar el aviso por Telegram'
+  const tareas = await idsTarea($)
+  if (!tareas.length) return forzar ? 'Toolkit: falta ~/.claude/toolkit-aviso.json con el id de la tarea' : null
+  let ok = false
+  for (const tarea of tareas) {
+    const r = await $.tool.call({ tool: 'RemoteTrigger', action: 'update', trigger_id: tarea, body: { run_once_at: cuandoISO, enabled: true } })
+    if (r.deny) break
+    if (!r.isError) { ok = true; break }
+  }
+  if (!ok) return 'Toolkit: no se pudo programar el aviso por Telegram'
   await $.store.set('aviso-armado', cuandoISO)
   return `Toolkit: aviso por Telegram ${cuando(cuandoISO, await $.clock.now())?.replace(/ \(en .*\)$/, '')}`
 }

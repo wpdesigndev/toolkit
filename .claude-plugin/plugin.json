@@ -1,6 +1,6 @@
 {
   "name": "toolkit",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Panel con el correo de la cuenta abierta, «Comandos» y tus pendientes arriba, los límites de 5 h y semanal con su hora de renovación, contexto, consumo por agente y caché (/toolkit). /parad para todo y guarda; /revisar [proyecto] revisa como especialista (sin proyecto: todos); /pendientes, /limites y /tokens muestran cada cosa. Aviso opcional por Telegram al renovarse un límite.",
   "author": {
     "name": "GMETI"
