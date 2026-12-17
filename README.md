@@ -5,7 +5,7 @@ Mod para Claude Code. Te deja a la vista, sin escribir nada:
 - **La cuenta abierta** (su correo), la primera línea del panel, para saber con qué cuenta trabajas si usas varias.
 - **Tus tareas pendientes**, arriba del todo, leídas de un archivo tuyo cada vez que se refresca.
 - Cuánto llevas gastado de tus límites de 5 h y semanal y **a qué hora se renuevan**.
-- Contexto usado, última petición, consumo por agente y si la caché sigue caliente.
+- Contexto usado y si la caché sigue caliente.
 
 Y añade tres comandos, que salen arriba del panel en «Comandos», justo debajo de la cuenta:
 

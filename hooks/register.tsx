@@ -1,6 +1,6 @@
 // toolkit · panel que se abre solo al empezar cada sesión:
 //   tus tareas pendientes arriba del todo, límites de 5 h y semanal con su hora de renovación,
-//   contexto, última petición, lo que gasta cada agente y si la caché sigue caliente.
+//   contexto y si la caché sigue caliente.
 //   Si la terminal es estrecha al empezar, se abre con el primer mensaje que escribas.
 //   /toolkit lo vuelve a abrir y lo escribe en el chat.
 //   /parad (o escribir «parad») para todo, guarda el progreso y dice cómo van los límites.
@@ -219,14 +219,15 @@ export const TIT_CUENTA = 'Cuenta: '
 export const correoDe = (t: string) => /[^\s@<>()]+@[^\s@<>()]+\.[A-Za-z]{2,}/.exec(t)?.[0] ?? ''
 // recordatorio fijo arriba de todo: los comandos del toolkit
 export const AYUDA_COMANDOS = [
-  '  /parad (o escribir «parad»): para todo, también los agentes, guarda y dice el % y la renovación',
-  '  /revisar [proyecto]: revisa todo como especialista y que cuadre en los demás proyectos (sin proyecto: todos)',
-  '  /pendientes: la lista de pendientes con la novedad de cada uno',
+  // 0.9.3: cada comando con su descripción en un solo renglón
+  '  /parad: para todo y guarda',
+  '  /revisar [proyecto]: revisa como especialista',
+  '  /pendientes: la lista con novedades',
 ]
 export const TIT_LIMITES = 'Límites:'
 export const TIT_TOKENS = 'Tokens:'
 // títulos de sección: en amarillo y negrita en el panel
-// 0.8.2 (jefe: «la cifra del % de los límites en rojo, para distinguirlos de un tirón, igual que el % del contexto y los minutos
+// 0.8.2 («la cifra del % de los límites en rojo, para distinguirlos de un tirón, igual que el % del contexto y los minutos
 // de la caché»): la línea se parte en trozos y las cifras van en rojo
 export function trozos(l: string): { t: string; rojo: boolean }[] {
   if (!/^(Límite|Contexto|Caché|Límites ·)/.test(l)) return [{ t: l, rojo: false }]
@@ -256,7 +257,7 @@ export function bloqueLimites(e: Estado, ahora: number): string[] {
   return out
 }
 
-// contexto, caché (justo después) y última petición
+// contexto y caché (0.9.3: sin «Última petición» ni «Por agente»)
 export function bloqueTokens(e: Estado, c: Contexto, ps: readonly Paso[], ahora: number): string[] {
   const out: string[] = []
   const ult = [...ps].reverse().find(p => p.agente === 'principal')
@@ -265,7 +266,6 @@ export function bloqueTokens(e: Estado, c: Contexto, ps: readonly Paso[], ahora:
     const min = Math.floor((ahora - ult.t) / 60000)
     const ttl = ttlMin(e)
     out.push(`Caché: ${min < ttl ? 'caliente' : 'fría'} (última actividad hace ${plural(min, 'minuto', 'minutos')}; dura ${ttl} min)`)
-    out.push(`Última petición: ${corto(ult.modelo)} · ${k(ult.entrada)} de entrada · ${pct(ult.cache)} desde la caché`)
   }
   return out
 }
@@ -287,24 +287,6 @@ export function lineas(e: Estado, c: Contexto, ps: readonly Paso[], ahora: numbe
   if (tok.length) titulo(TIT_TOKENS)
   for (const l of tok) sec(), out.push(l)
 
-  const grupos: Record<string, { tipo: string; modelo: string; n: number; ent: number; sal: number }> = {}
-  for (const p of ps) {
-    const g = (grupos[p.agente] ??= { tipo: p.tipo, modelo: p.modelo, n: 0, ent: 0, sal: 0 })
-    g.n++
-    g.ent += p.entrada
-    g.sal += p.salida
-    g.modelo = p.modelo
-  }
-  const filas = Object.entries(grupos).sort(([a], [b]) => (a === 'principal' ? -1 : b === 'principal' ? 1 : 0))
-  if (filas.length) {
-    sec()
-    out.push('Por agente (esta sesión):')
-    for (const [id, g] of filas)
-      out.push(
-        `  ${id === 'principal' ? 'Principal' : g.tipo + ' ' + id.slice(0, 5)} · ${corto(g.modelo)} · ` +
-          `${plural(g.n, 'petición', 'peticiones')} · ${k(g.ent)} de entrada · ${k(g.sal)} de salida`,
-      )
-  }
   if (!e.cinco && !e.semana && !ps.length) sec(), out.push('Aún no hay datos de límites: salen tras la primera respuesta de Claude.')
   return out
 }
@@ -446,7 +428,7 @@ export const register: Register = (on, options) => {
       .catch(() => undefined)
     await $.command.register({ name: 'pendientes', description: 'La lista de pendientes con la novedad de cada uno' }).catch(() => undefined)
     await $.command.register({ name: 'limites', description: 'Los límites de 5 h y semanal, con cuándo se renueva cada uno' }).catch(() => undefined)
-    await $.command.register({ name: 'tokens', description: 'Contexto, caché y última petición' }).catch(() => undefined)
+    await $.command.register({ name: 'tokens', description: 'Contexto y caché' }).catch(() => undefined)
     // la cuenta abierta: primero su configuración; si no, la sesión; y si no, el contexto (prompt.context, abajo)
     let c = await correoCuenta($).catch(() => '')
     if (!c) {
@@ -603,7 +585,7 @@ export const register: Register = (on, options) => {
         {ls.map(l => {
           const zs = trozos(l)
           if (zs.length > 1)
-            // 0.8.3 (jefe: «en Caché lo pusiste mal»): en una fila de cajas cada trozo se partía aparte y el rojo caía en otro sitio;
+            // 0.8.3 («en Caché lo pusiste mal»): en una fila de cajas cada trozo se partía aparte y el rojo caía en otro sitio;
             // ahora es una sola frase con las cifras en rojo dentro
             return <Text>{zs.map(z => (z.rojo ? <Text color="text-danger" weight="bold">{z.t}</Text> : z.t))}</Text>
           return <Text weight={esTitulo(l) ? 'bold' : undefined} color={esTitulo(l) ? 'text-warning' : undefined} dimColor={l.startsWith('  se renueva') || l.startsWith('  hora')}>{l || ' '}</Text>

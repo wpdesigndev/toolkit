@@ -35,9 +35,8 @@ test('contexto, agentes y caché', () => {
   expect(i).toBeGreaterThan(0)
   expect(ls[i - 1]).toBe('')
   expect(ls[i + 1]).toBe('Contexto: 86 mil de 1,0 M tokens (9 %)')
-  expect(ls).toContain('Última petición: Opus 5.5 · 86 mil de entrada · 98 % desde la caché')
-  expect(ls).toContain('  Principal · Opus 5.5 · 2 peticiones · 166 mil de entrada · 1 mil de salida')
-  expect(ls).toContain('  Explore abcde · Haiku 5.5 · 1 petición · 20 mil de entrada · 300 de salida')
+  // 0.9.3: sin «Última petición» ni «Por agente»
+  expect(ls.join(' ')).not.toMatch(/Última petición|Por agente|Principal ·/)
   expect(ls[i + 3]).toBe('Caché: caliente (última actividad hace 1 minuto; dura 60 min)')
 })
 
@@ -120,8 +119,8 @@ test('parad: detecta la palabra y arma la línea con % y renovación', () => {
 })
 
 test('revisar y pendientes: instrucciones', () => {
-  const r = instruccionesRevisar('gmeti', '')
-  expect(r).toContain('revisa TODO de gmeti')
+  const r = instruccionesRevisar('miweb', '')
+  expect(r).toContain('revisa TODO de miweb')
   expect(r).toContain('ESPECIALISTA')
   expect(r).toContain('6. Arregla')
   expect(instruccionesRevisar('', 'mira X')).toContain('6. Además: mira X')
@@ -140,7 +139,7 @@ test('/limites y /tokens: sus bloques', () => {
   const t = bloqueTokens(e, { tokens: 86000, ventana: 1000000, pct: 8.6 }, ps, AHORA)
   expect(t[0]).toBe('Contexto: 86 mil de 1,0 M tokens (9 %)')
   expect(t[1]).toMatch(/^Caché: caliente/)
-  expect(t[2]).toBe('Última petición: Opus 5.5 · 86 mil de entrada · 98 % desde la caché')
+  expect(t).toHaveLength(2)
   expect(bloqueTokens(e, { tokens: 0, ventana: 0, pct: 0 }, [], AHORA)).toEqual([])
   const ls = lineas(e, { tokens: 0, ventana: 0, pct: 0 }, [], AHORA)
   expect(ls.join(" ")).not.toContain("/limites")
