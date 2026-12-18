@@ -20,6 +20,8 @@ const pendientes = atom({ plugin: 'toolkit', key: 'pendientes' } as const, [], {
 // 0.9.0: el correo de la cuenta abierta, para saber qué cuenta se usa si hay varias
 const cuenta = atom({ plugin: 'toolkit', key: 'cuenta' } as const, '', { shape: 'cuenta-1' })
 // 0.9.6: avance de las tareas largas, leído de ~/.claude/progreso/*.json (los escriben los agentes)
+// 0.9.7: aviso de contexto al 25 % (una vez por sesión)
+const avisoCtx = atom({ plugin: 'toolkit', key: 'avisoCtx' } as const, false, { shape: 'avisoCtx-1' })
 const progreso = atom({ plugin: 'toolkit', key: 'progreso' } as const, [], { shape: 'progreso-1' })
 const tipos: Record<string, string> = {}
 // el turno de la conversación principal en marcha (para que /parad lo corte)
@@ -244,7 +246,7 @@ export const TIT_CUENTA = 'Cuenta: '
 export const correoDe = (t: string) => /[^\s@<>()]+@[^\s@<>()]+\.[A-Za-z]{2,}/.exec(t)?.[0] ?? ''
 // recordatorio fijo arriba de todo: los comandos del toolkit
 export const AYUDA_COMANDOS = [
-  // 0.9.3: cada comando con su descripción en un solo renglón
+  // 0.9.3 : cada comando con su descripción en un solo renglón
   '  /parad: para todo y guarda',
   '  /revisar [proyecto]: revisa como especialista',
   '  /pendientes: la lista con novedades',
@@ -252,6 +254,9 @@ export const AYUDA_COMANDOS = [
 export const TIT_LIMITES = 'Límites:'
 export const TIT_TOKENS = 'Tokens:'
 export const TIT_PROGRESO = 'Progreso:'
+// 0.9.7: a partir de este % de contexto se avisa de empezar una sesión nueva (gasta menos tokens)
+export const CTX_AVISO = 25
+export const textoAvisoCtx = (p: number) => `Contexto al ${Math.round(p)} %: conviene empezar una sesión nueva (/clear o reiniciar) para gastar menos tokens.`
 // títulos de sección: en amarillo y negrita en el panel
 // 0.8.2 («la cifra del % de los límites en rojo, para distinguirlos de un tirón, igual que el % del contexto y los minutos
 // de la caché»): la línea se parte en trozos y las cifras van en rojo
@@ -439,6 +444,11 @@ async function leer($: EngineInterface, op: { pendientes: string }, rs?: readonl
       ventana: u.context.window ?? c.ventana,
       pct: u.context.percent ?? c.pct,
     }))
+    const cx = await read($, contexto)
+    if (cx.pct >= CTX_AVISO && !(await read($, avisoCtx))) {
+      await update($, avisoCtx, () => true)
+      await $.ui.toast(textoAvisoCtx(cx.pct), { timeoutMs: 15000 }).catch(() => undefined)
+    }
   } catch {
     // sin datos de uso en este entorno
   }
@@ -631,13 +641,21 @@ export const register: Register = (on, options) => {
   // (terminal estrecha al empezar, o cerrado a mano): pendientes arriba, límites debajo
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
+    // 0.9.7: con el contexto al 25 % o más, una línea roja recuerda empezar sesión nueva (también con el panel abierto)
+    const cx = await read($, contexto)
+    const aviso = cx.pct >= CTX_AVISO ? textoAvisoCtx(cx.pct) : null
+    if (aviso && (await $.ui.panes()).find(p => p.id === PANEL)?.isPlaced) {
+      const { Text } = $.ui.resolve(e)
+      return <Text color="text-danger" weight="bold">{aviso}</Text>
+    }
     if ((await $.ui.panes()).find(p => p.id === PANEL)?.isPlaced) return next(e)
     const p = franjaPendientes(await read($, pendientes))
     const t = franja(await read($, estado), await $.clock.now())
-    if (!p && !t) return next(e)
+    if (!p && !t && !aviso) return next(e)
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box flexDirection="column">
+        {aviso ? <Text color="text-danger" weight="bold">{aviso}</Text> : null}
         {p ? <Text>{p}</Text> : null}
         {t ? (
           <Text dimColor>{trozos(t).map(z => (z.rojo ? <Text color="text-danger" weight="bold" dimColor={false}>{z.t}</Text> : z.t))}</Text>
