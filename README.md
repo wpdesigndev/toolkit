@@ -6,6 +6,8 @@ Mod para Claude Code. Te deja a la vista, sin escribir nada:
 - **Tus tareas pendientes**, arriba del todo, leídas de un archivo tuyo cada vez que se refresca.
 - Cuánto llevas gastado de tus límites de 5 h y semanal y **a qué hora se renuevan**.
 - Contexto usado y si la caché sigue caliente.
+- **Progreso** de las tareas largas (lo que los agentes apuntan en `~/.claude/progreso/*.json`).
+- Un **aviso en rojo** cuando el contexto llega al 25 %: conviene empezar una sesión nueva para gastar menos tokens.
 
 Y añade tres comandos, que salen arriba del panel en «Comandos», justo debajo de la cuenta:
 
@@ -14,6 +16,7 @@ Y añade tres comandos, que salen arriba del panel en «Comandos», justo debajo
 - **/pendientes**: muestra tu lista de pendientes con la novedad de cada punto.
 - **/limites**: los límites de 5 h y semanal, con cuándo se renueva cada uno.
 - **/tokens**: contexto, caché y última petición.
+- **/progreso**: el avance de las tareas largas.
 
 ## Qué verás
 
