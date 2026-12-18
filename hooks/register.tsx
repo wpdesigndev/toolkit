@@ -471,7 +471,7 @@ async function leer($: EngineInterface, op: { pendientes: string; alParar?: stri
     const cx = await read($, contexto)
     if (cx.pct >= CTX_AVISO && !(await read($, avisoCtx))) {
       await update($, avisoCtx, () => true)
-      await $.ui.toast(textoAvisoCtx(cx.pct), { timeoutMs: 15000 }).catch(() => undefined)
+      await $.ui.toast(textoAvisoCtx(cx.pct), { timeoutMs: 15000 })
     }
   } catch {
     // sin datos de uso en este entorno
