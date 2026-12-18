@@ -8,6 +8,7 @@ Mod para Claude Code. Te deja a la vista, sin escribir nada:
 - Contexto usado y si la caché sigue caliente.
 - **Progreso** de las tareas largas (lo que los agentes apuntan en `~/.claude/progreso/*.json`).
 - Un **aviso en rojo** cuando el contexto llega al 25 %: conviene empezar una sesión nueva para gastar menos tokens.
+- **/parad automático**: cuando la ventana de 5 h llega al 95 % o la semanal al 90 %, el mod manda solo lo mismo que /parad (una vez por ventana).
 
 Y añade tres comandos, que salen arriba del panel en «Comandos», justo debajo de la cuenta:
 

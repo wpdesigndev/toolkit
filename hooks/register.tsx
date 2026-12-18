@@ -246,7 +246,7 @@ export const TIT_CUENTA = 'Cuenta: '
 export const correoDe = (t: string) => /[^\s@<>()]+@[^\s@<>()]+\.[A-Za-z]{2,}/.exec(t)?.[0] ?? ''
 // recordatorio fijo arriba de todo: los comandos del toolkit
 export const AYUDA_COMANDOS = [
-  // 0.9.3 : cada comando con su descripción en un solo renglón
+  // 0.9.3: cada comando con su descripción en un solo renglón
   '  /parad: para todo y guarda',
   '  /revisar [proyecto]: revisa como especialista',
   '  /pendientes: la lista con novedades',
@@ -415,8 +415,31 @@ export function instruccionesPendientes(ruta: string): string {
   ].join('\n')
 }
 
+// 0.9.8: con la ventana de 5 h al 95 % o la semanal al 90 %, el mod manda solo lo mismo que /parad,
+// una vez por ventana (la clave lleva la hora de renovación, así en la ventana siguiente vuelve a valer)
+export const AUTO_5H = 95
+export const AUTO_SEMANA = 90
+export function claveParadAuto(e: Estado): string | null {
+  if (e.cinco && e.cinco.pct >= AUTO_5H) return `5h:${e.cinco.reset ?? ''}`
+  if (e.semana && e.semana.pct >= AUTO_SEMANA) return `semana:${e.semana.reset ?? ''}`
+  return null
+}
+async function paradAuto($: EngineInterface, e: Estado, extra: string) {
+  try {
+    const clave = claveParadAuto(e)
+    if (!clave || (await $.store.get('parad-auto')) === clave) return
+    await $.store.set('parad-auto', clave)
+    const cual = clave.startsWith('5h') ? `la ventana de 5 h llegó al ${Math.round(e.cinco?.pct ?? 0)} %` : `el límite semanal llegó al ${Math.round(e.semana?.pct ?? 0)} %`
+    await $.ui.toast(`Toolkit: ${cual}; parando todo y guardando…`, { timeoutMs: 15000 })
+    const inst = `(Automático: ${cual}.)\n` + instruccionesParad(e, await $.clock.now(), extra)
+    await $.prompt.submit({ text: inst, wait: false })
+  } catch {
+    // sin poder enviar: queda el aviso
+  }
+}
+
 // ---------- lectura ----------
-async function leer($: EngineInterface, op: { pendientes: string }, rs?: readonly SessionRateLimit[]) {
+async function leer($: EngineInterface, op: { pendientes: string; alParar?: string }, rs?: readonly SessionRateLimit[]) {
   await asegurarCuenta($).catch(() => undefined)
   try {
     const ruta = await rutaPendientes($, op.pendientes)
@@ -438,6 +461,7 @@ async function leer($: EngineInterface, op: { pendientes: string }, rs?: readonl
       const e = await read($, estado)
       void guardarEstado($, e)
       void avisar($, e)
+      void paradAuto($, e, op.alParar ?? '')
     }
     await update($, contexto, c => ({
       tokens: u.context.tokens ?? c.tokens,

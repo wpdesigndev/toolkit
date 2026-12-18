@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { trozos, cuando, lineas, ttlMin, corto, franja, horaAviso, moverAviso, leerPendientes, franjaPendientes, instruccionesParad, esParad, instruccionesRevisar, instruccionesPendientes, bloqueLimites, bloqueTokens, correoDe, correoDeConfig, esTitulo, bloqueProgreso, leerAvance } from '../hooks/register.tsx'
+import { trozos, cuando, lineas, ttlMin, corto, franja, horaAviso, moverAviso, leerPendientes, franjaPendientes, instruccionesParad, esParad, instruccionesRevisar, instruccionesPendientes, bloqueLimites, bloqueTokens, correoDe, correoDeConfig, esTitulo, bloqueProgreso, leerAvance, claveParadAuto } from '../hooks/register.tsx'
 
 const AHORA = Date.parse('2030-01-01T10:00:00')
 const SIN = { tokens: 0, ventana: 0, pct: 0 }
@@ -185,4 +185,11 @@ test('progreso: líneas, orden, ocultar viejas y terminadas', () => {
   expect(esTitulo('Progreso:')).toBe(true)
   const ls = lineas({ cinco: { pct: 10, reset: null }, semana: null }, SIN, [], AHORA, [], '', ['Tarea: 5 %'])
   expect(ls.slice(-2)).toEqual(['Progreso:', 'Tarea: 5 %'])
+})
+
+test('parad automático: 5 h al 95 % o semana al 90 %, una clave por ventana', () => {
+  expect(claveParadAuto({ cinco: { pct: 94, reset: 'a' }, semana: { pct: 89, reset: 'b' } })).toBe(null)
+  expect(claveParadAuto({ cinco: { pct: 95, reset: 'a' }, semana: { pct: 10, reset: 'b' } })).toBe('5h:a')
+  expect(claveParadAuto({ cinco: { pct: 20, reset: 'a' }, semana: { pct: 90, reset: 'b' } })).toBe('semana:b')
+  expect(claveParadAuto({ cinco: null, semana: null })).toBe(null)
 })
