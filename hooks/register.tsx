@@ -112,20 +112,43 @@ export const correoDeConfig = (t: string) => {
   try {
     return (JSON.parse(t) as { oauthAccount?: { emailAddress?: string } }).oauthAccount?.emailAddress ?? ''
   } catch {
-    return ''
+    // 0.9.4: al abrir, Claude reescribe ese archivo y a veces se lee a medias: se busca el correo en el texto
+    return /"oauthAccount"\s*:\s*\{[^{}]*?"emailAddress"\s*:\s*"([^"]+)"/.exec(t)?.[1] ?? ''
   }
 }
 
 async function correoCuenta($: EngineInterface) {
   const dir = (await $.env.get('CLAUDE_CONFIG_DIR')) || ''
   const c = await casa($)
+  // 0.9.4: el último correo visto en esta configuración, por si el archivo no se puede leer ahora
+  const clave = 'cuenta:' + (dir || c).replace(/\\/g, '/').toLowerCase()
   for (const r of dir ? [`${dir}/.claude.json`] : [`${c}/.claude.json`, `${c}/.claude/.claude.json`]) {
     try {
       const e = correoDeConfig(await $.fs.read(r))
-      if (e) return e
+      if (e) {
+        await $.store.set(clave, e).catch(() => undefined)
+        return e
+      }
     } catch { /* no está */ }
   }
+  try {
+    const g = await $.store.get(clave)
+    if (typeof g === 'string') return g
+  } catch { /* nada guardado */ }
   return ''
+}
+
+// 0.9.4 («no sale el correo»): si al empezar no se pudo leer, se vuelve a intentar en cada lectura
+async function asegurarCuenta($: EngineInterface) {
+  if (await read($, cuenta)) return
+  let c = await correoCuenta($).catch(() => '')
+  if (!c) {
+    try {
+      const id = await $.session.identity()
+      c = (!id.deny && (id.email || id.contextEmail)) || ''
+    } catch { /* sin identidad */ }
+  }
+  if (c) await update($, cuenta, () => c)
 }
 
 async function rutaPendientes($: EngineInterface, opcion: string) {
@@ -225,15 +248,21 @@ export const AYUDA_COMANDOS = [
   '  /pendientes: la lista con novedades',
 ]
 export const TIT_LIMITES = 'Límites:'
-export const TIT_TOKENS = 'Tokens:'
 // títulos de sección: en amarillo y negrita en el panel
 // 0.8.2 («la cifra del % de los límites en rojo, para distinguirlos de un tirón, igual que el % del contexto y los minutos
 // de la caché»): la línea se parte en trozos y las cifras van en rojo
-export function trozos(l: string): { t: string; rojo: boolean }[] {
+export type Trozo = { t: string; rojo: boolean; etiqueta?: boolean }
+export function trozos(l: string): Trozo[] {
   if (!/^(Límite|Contexto|Caché|Límites ·)/.test(l)) return [{ t: l, rojo: false }]
   const re = l.startsWith('Caché') ? /\d+ minutos?/g : /\d+(?:[.,]\d+)? %/g
-  const out: { t: string; rojo: boolean }[] = []
+  const out: Trozo[] = []
   let i = 0
+  // 0.9.4: «Contexto» y «Caché» en color, como los títulos
+  const et = /^(Contexto|Caché)/.exec(l)
+  if (et) {
+    out.push({ t: et[1]!, rojo: false, etiqueta: true })
+    i = et[1]!.length
+  }
   for (const m of l.matchAll(re)) {
     if (m.index! > i) out.push({ t: l.slice(i, m.index), rojo: false })
     out.push({ t: m[0], rojo: true })
@@ -243,7 +272,7 @@ export function trozos(l: string): { t: string; rojo: boolean }[] {
   return out
 }
 
-export const esTitulo = (l: string) => l.startsWith(TIT_CUENTA) || l.startsWith('Pendientes (') || l === TIT_COMANDOS || l === TIT_LIMITES || l === TIT_TOKENS
+export const esTitulo = (l: string) => l.startsWith(TIT_CUENTA) || l.startsWith('Pendientes (') || l === TIT_COMANDOS || l === TIT_LIMITES
 
 // las dos ventanas de límite, cada una con su renovación debajo (sangrada)
 export function bloqueLimites(e: Estado, ahora: number): string[] {
@@ -283,8 +312,8 @@ export function lineas(e: Estado, c: Contexto, ps: readonly Paso[], ahora: numbe
   if (lim.length) titulo(TIT_LIMITES)
   for (const l of lim) if (l.startsWith('  ')) out.push(l); else sec(), out.push(l)
 
+  // 0.9.4: sin el título «Tokens:»; «Contexto» y «Caché» van en color
   const tok = bloqueTokens(e, c, ps, ahora)
-  if (tok.length) titulo(TIT_TOKENS)
   for (const l of tok) sec(), out.push(l)
 
   if (!e.cinco && !e.semana && !ps.length) sec(), out.push('Aún no hay datos de límites: salen tras la primera respuesta de Claude.')
@@ -357,6 +386,7 @@ export function instruccionesPendientes(ruta: string): string {
 
 // ---------- lectura ----------
 async function leer($: EngineInterface, op: { pendientes: string }, rs?: readonly SessionRateLimit[]) {
+  await asegurarCuenta($).catch(() => undefined)
   try {
     const ruta = await rutaPendientes($, op.pendientes)
     let lista: string[] = []
@@ -430,14 +460,7 @@ export const register: Register = (on, options) => {
     await $.command.register({ name: 'limites', description: 'Los límites de 5 h y semanal, con cuándo se renueva cada uno' }).catch(() => undefined)
     await $.command.register({ name: 'tokens', description: 'Contexto y caché' }).catch(() => undefined)
     // la cuenta abierta: primero su configuración; si no, la sesión; y si no, el contexto (prompt.context, abajo)
-    let c = await correoCuenta($).catch(() => '')
-    if (!c) {
-      try {
-        const id = await $.session.identity()
-        c = (!id.deny && (id.email || id.contextEmail)) || ''
-      } catch { /* sin identidad */ }
-    }
-    await update($, cuenta, () => c)
+    await asegurarCuenta($).catch(() => undefined)
     void abrir($)
     void leer($, op)
     return next(e)
@@ -547,7 +570,7 @@ export const register: Register = (on, options) => {
   on('command.run', { command: 'tokens' }, async $ => {
     await leer($, op)
     const ls = bloqueTokens(await read($, estado), await read($, contexto), await read($, pasos), await $.clock.now())
-    return { text: ls.length ? [TIT_TOKENS, ...ls].join('\n') : 'Tokens: aún no hay datos (salen tras la primera respuesta de Claude).', isTextDisplayOnly: true }
+    return { text: ls.length ? ls.join('\n') : 'Contexto y caché: aún no hay datos (salen tras la primera respuesta de Claude).', isTextDisplayOnly: true }
   })
 
   // franja sobre el prompt, a cualquier ancho, mientras el panel no se ve
@@ -587,7 +610,7 @@ export const register: Register = (on, options) => {
           if (zs.length > 1)
             // 0.8.3 («en Caché lo pusiste mal»): en una fila de cajas cada trozo se partía aparte y el rojo caía en otro sitio;
             // ahora es una sola frase con las cifras en rojo dentro
-            return <Text>{zs.map(z => (z.rojo ? <Text color="text-danger" weight="bold">{z.t}</Text> : z.t))}</Text>
+            return <Text>{zs.map(z => (z.rojo ? <Text color="text-danger" weight="bold">{z.t}</Text> : z.etiqueta ? <Text color="text-warning" weight="bold">{z.t}</Text> : z.t))}</Text>
           return <Text weight={esTitulo(l) ? 'bold' : undefined} color={esTitulo(l) ? 'text-warning' : undefined} dimColor={l.startsWith('  se renueva') || l.startsWith('  hora')}>{l || ' '}</Text>
         })}
       </Box>
