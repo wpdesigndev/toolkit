@@ -13,6 +13,7 @@ declare module 'claude-code' {
       cerrado: Shaped<boolean>
       pendientes: Shaped<string[]>
       cuenta: Shaped<string>
+      progreso: Shaped<string[]>
     }
   }
 }

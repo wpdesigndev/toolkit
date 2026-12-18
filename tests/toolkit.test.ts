@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { trozos, cuando, lineas, ttlMin, corto, franja, horaAviso, moverAviso, leerPendientes, franjaPendientes, instruccionesParad, esParad, instruccionesRevisar, instruccionesPendientes, bloqueLimites, bloqueTokens, correoDe, correoDeConfig, esTitulo } from '../hooks/register.tsx'
+import { trozos, cuando, lineas, ttlMin, corto, franja, horaAviso, moverAviso, leerPendientes, franjaPendientes, instruccionesParad, esParad, instruccionesRevisar, instruccionesPendientes, bloqueLimites, bloqueTokens, correoDe, correoDeConfig, esTitulo, bloqueProgreso, leerAvance } from '../hooks/register.tsx'
 
 const AHORA = Date.parse('2030-01-01T10:00:00')
 const SIN = { tokens: 0, ventana: 0, pct: 0 }
@@ -119,8 +119,8 @@ test('parad: detecta la palabra y arma la línea con % y renovación', () => {
 })
 
 test('revisar y pendientes: instrucciones', () => {
-  const r = instruccionesRevisar('miweb', '')
-  expect(r).toContain('revisa TODO de miweb')
+  const r = instruccionesRevisar('gmeti', '')
+  expect(r).toContain('revisa TODO de gmeti')
   expect(r).toContain('ESPECIALISTA')
   expect(r).toContain('6. Arregla')
   expect(instruccionesRevisar('', 'mira X')).toContain('6. Además: mira X')
@@ -170,4 +170,19 @@ test('la cuenta abierta sale primero, antes de «Comandos»', () => {
 
 test('0.9.4: correo de un archivo leído a medias', () => {
   expect(correoDeConfig('{"a":1,"oauthAccount":{"accountUuid":"x","emailAddress":"ana@ejemplo.com","n":2},"proj')).toBe('ana@ejemplo.com')
+})
+
+test('progreso: líneas, orden, ocultar viejas y terminadas', () => {
+  const as = [
+    { titulo: 'Revisión Apple', parte: 'Ordenador', pct: 25, t: AHORA - 60000 },
+    { titulo: 'Revisión Apple', parte: 'Móvil', pct: 40.4, detalle: 'pasada 1, 12 de 30 pantallas', t: new Date(AHORA - 60000).toISOString() },
+    { titulo: 'Vieja', pct: 50, t: AHORA - 4 * 3600e3 },
+    { titulo: 'Hecha', pct: 100, t: AHORA - 20 * 60e3 },
+  ]
+  expect(bloqueProgreso(as, AHORA)).toEqual(['Revisión Apple · Móvil: 40 %', '  · pasada 1, 12 de 30 pantallas', 'Revisión Apple · Ordenador: 25 %'])
+  expect(leerAvance('no es json')).toBe(null)
+  expect(trozos('Revisión Apple · Móvil: 40 %').map(z => z.rojo)).toEqual([false, true])
+  expect(esTitulo('Progreso:')).toBe(true)
+  const ls = lineas({ cinco: { pct: 10, reset: null }, semana: null }, SIN, [], AHORA, [], '', ['Tarea: 5 %'])
+  expect(ls.slice(-2)).toEqual(['Progreso:', 'Tarea: 5 %'])
 })

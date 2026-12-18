@@ -19,6 +19,8 @@ const cerrado = atom({ plugin: 'toolkit', key: 'cerrado' } as const, false, { sh
 const pendientes = atom({ plugin: 'toolkit', key: 'pendientes' } as const, [], { shape: 'pendientes-1' })
 // 0.9.0: el correo de la cuenta abierta, para saber qué cuenta se usa si hay varias
 const cuenta = atom({ plugin: 'toolkit', key: 'cuenta' } as const, '', { shape: 'cuenta-1' })
+// 0.9.6: avance de las tareas largas, leído de ~/.claude/progreso/*.json (los escriben los agentes)
+const progreso = atom({ plugin: 'toolkit', key: 'progreso' } as const, [], { shape: 'progreso-1' })
 const tipos: Record<string, string> = {}
 // el turno de la conversación principal en marcha (para que /parad lo corte)
 let turno: string | undefined
@@ -249,12 +251,13 @@ export const AYUDA_COMANDOS = [
 ]
 export const TIT_LIMITES = 'Límites:'
 export const TIT_TOKENS = 'Tokens:'
+export const TIT_PROGRESO = 'Progreso:'
 // títulos de sección: en amarillo y negrita en el panel
 // 0.8.2 («la cifra del % de los límites en rojo, para distinguirlos de un tirón, igual que el % del contexto y los minutos
 // de la caché»): la línea se parte en trozos y las cifras van en rojo
 export type Trozo = { t: string; rojo: boolean }
 export function trozos(l: string): Trozo[] {
-  if (!/^(Límite|Contexto|Caché|Límites ·)/.test(l)) return [{ t: l, rojo: false }]
+  if (!/^(Límite|Contexto|Caché|Límites ·)/.test(l) && !/^\S.*: \d+ %$/.test(l)) return [{ t: l, rojo: false }]
   const re = l.startsWith('Caché') ? /\d+ minutos?/g : /\d+(?:[.,]\d+)? %/g
   const out: Trozo[] = []
   let i = 0
@@ -267,7 +270,7 @@ export function trozos(l: string): Trozo[] {
   return out
 }
 
-export const esTitulo = (l: string) => l.startsWith(TIT_CUENTA) || l.startsWith('Pendientes (') || l === TIT_COMANDOS || l === TIT_LIMITES || l === TIT_TOKENS
+export const esTitulo = (l: string) => l.startsWith(TIT_CUENTA) || l.startsWith('Pendientes (') || l === TIT_COMANDOS || l === TIT_LIMITES || l === TIT_TOKENS || l === TIT_PROGRESO
 
 // las dos ventanas de límite, cada una con su renovación debajo (sangrada)
 export function bloqueLimites(e: Estado, ahora: number): string[] {
@@ -294,7 +297,33 @@ export function bloqueTokens(e: Estado, c: Contexto, ps: readonly Paso[], ahora:
   return out
 }
 
-export function lineas(e: Estado, c: Contexto, ps: readonly Paso[], ahora: number, pend: readonly string[] = [], correo = ''): string[] {
+// 0.9.6: un archivo por tarea en ~/.claude/progreso/<id>.json: { titulo, parte?, pct, detalle?, t (ISO o ms) }.
+// Sale «Titulo · Parte: 40 %» y debajo, más tenue, el detalle. Se ocultan las de hace más de 3 h y las terminadas hace más de 15 min.
+export type Avance = { titulo?: string; parte?: string; pct?: number; detalle?: string; t?: string | number }
+export function leerAvance(txt: string): Avance | null {
+  try {
+    const j = JSON.parse(txt) as unknown
+    return j && typeof j === 'object' && !Array.isArray(j) ? (j as Avance) : null
+  } catch {
+    return null
+  }
+}
+export function bloqueProgreso(as: readonly Avance[], ahora: number): string[] {
+  const out: string[] = []
+  const vivos = as
+    .map(a => ({ a, ms: typeof a.t === 'number' ? a.t : Date.parse(String(a.t ?? '')) }))
+    .filter(({ a, ms }) => !isNaN(ms) && ahora - ms < 3 * 3600e3 && !(Number(a.pct) >= 100 && ahora - ms > 15 * 60e3))
+    .sort((x, y) => `${x.a.titulo ?? ''} ${x.a.parte ?? ''}`.localeCompare(`${y.a.titulo ?? ''} ${y.a.parte ?? ''}`))
+  for (const { a } of vivos) {
+    const nombre = [a.titulo, a.parte].filter(Boolean).map(String).join(' · ') || 'Tarea'
+    const p = Math.max(0, Math.min(100, Math.round(Number(a.pct) || 0)))
+    out.push(`${nombre}: ${p} %`)
+    if (a.detalle) out.push('  · ' + String(a.detalle).slice(0, 80))
+  }
+  return out
+}
+
+export function lineas(e: Estado, c: Contexto, ps: readonly Paso[], ahora: number, pend: readonly string[] = [], correo = '', prog: readonly string[] = []): string[] {
   const out: string[] = [...(correo ? [TIT_CUENTA + correo, ''] : []), TIT_COMANDOS, ...AYUDA_COMANDOS]
   const bp = bloquePendientes(pend)
   if (bp.length) out.push('', ...bp)
@@ -310,6 +339,8 @@ export function lineas(e: Estado, c: Contexto, ps: readonly Paso[], ahora: numbe
   const tok = bloqueTokens(e, c, ps, ahora)
   if (tok.length) titulo(TIT_TOKENS)
   for (const l of tok) sec(), out.push(l)
+
+  if (prog.length) { titulo(TIT_PROGRESO); out.push(...prog); pegado = false }
 
   if (!e.cinco && !e.semana && !ps.length) sec(), out.push('Aún no hay datos de límites: salen tras la primera respuesta de Claude.')
   return out
@@ -425,7 +456,26 @@ async function abrir($: EngineInterface) {
 }
 
 async function texto($: EngineInterface) {
-  return lineas(await read($, estado), await read($, contexto), await read($, pasos), await $.clock.now(), await read($, pendientes), await read($, cuenta))
+  return lineas(await read($, estado), await read($, contexto), await read($, pasos), await $.clock.now(), await read($, pendientes), await read($, cuenta), await read($, progreso))
+}
+
+async function leerProgreso($: EngineInterface) {
+  try {
+    const dir = `${await casa($)}/.claude/progreso`
+    const as: Avance[] = []
+    if (await $.fs.exists(dir)) {
+      for (const f of await $.fs.list(dir)) {
+        if (f.kind !== 'file' || !f.name.endsWith('.json')) continue
+        const a = leerAvance(await $.fs.read(`${dir}/${f.name}`).catch(() => ''))
+        if (a) as.push(a)
+      }
+    }
+    const ls = bloqueProgreso(as, await $.clock.now())
+    const ya = await read($, progreso)
+    if (ls.join('\n') !== ya.join('\n')) await update($, progreso, () => ls)
+  } catch {
+    // sin carpeta o sin permiso: la sección no sale
+  }
 }
 
 export const esParad = (t: string) => /^\s*parad[\s.!¡]*$/i.test(t)
@@ -454,6 +504,9 @@ export const register: Register = (on, options) => {
     await $.command.register({ name: 'pendientes', description: 'La lista de pendientes con la novedad de cada uno' }).catch(() => undefined)
     await $.command.register({ name: 'limites', description: 'Los límites de 5 h y semanal, con cuándo se renueva cada uno' }).catch(() => undefined)
     await $.command.register({ name: 'tokens', description: 'Contexto y caché' }).catch(() => undefined)
+    await $.command.register({ name: 'progreso', description: 'Cómo va cada tarea larga (los agentes lo apuntan en ~/.claude/progreso)' }).catch(() => undefined)
+    void leerProgreso($)
+    $.clock.every(5000, () => void leerProgreso($))
     // la cuenta abierta: primero su configuración; si no, la sesión; y si no, el contexto (prompt.context, abajo)
     await asegurarCuenta($).catch(() => undefined)
     void abrir($)
@@ -568,6 +621,12 @@ export const register: Register = (on, options) => {
     return { text: ls.length ? [TIT_TOKENS, ...ls].join('\n') : 'Tokens: aún no hay datos (salen tras la primera respuesta de Claude).', isTextDisplayOnly: true }
   })
 
+  on('command.run', { command: 'progreso' }, async $ => {
+    await leerProgreso($)
+    const ls = await read($, progreso)
+    return { text: ls.length ? [TIT_PROGRESO, ...ls].join('\n') : 'Progreso: ahora no hay ninguna tarea larga en marcha.', isTextDisplayOnly: true }
+  })
+
   // franja sobre el prompt, a cualquier ancho, mientras el panel no se ve
   // (terminal estrecha al empezar, o cerrado a mano): pendientes arriba, límites debajo
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -606,7 +665,7 @@ export const register: Register = (on, options) => {
             // 0.8.3 («en Caché lo pusiste mal»): en una fila de cajas cada trozo se partía aparte y el rojo caía en otro sitio;
             // ahora es una sola frase con las cifras en rojo dentro
             return <Text>{zs.map(z => (z.rojo ? <Text color="text-danger" weight="bold">{z.t}</Text> : z.t))}</Text>
-          return <Text weight={esTitulo(l) ? 'bold' : undefined} color={esTitulo(l) ? 'text-warning' : undefined} dimColor={l.startsWith('  se renueva') || l.startsWith('  hora')}>{l || ' '}</Text>
+          return <Text weight={esTitulo(l) ? 'bold' : undefined} color={esTitulo(l) ? 'text-warning' : undefined} dimColor={l.startsWith('  se renueva') || l.startsWith('  hora') || l.startsWith('  · ')}>{l || ' '}</Text>
         })}
       </Box>
     )
