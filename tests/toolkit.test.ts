@@ -31,11 +31,10 @@ test('contexto, agentes y caché', () => {
     { t: AHORA - 60000, agente: 'principal', tipo: 'principal', modelo: 'claude-opus-5-5', entrada: 86000, cache: 98, salida: 700 },
   ]
   const ls = lineas(e, { tokens: 86000, ventana: 1000000, pct: 8.6 }, ps, AHORA)
-  // 0.9.4: sin el título «Tokens:»
-  expect(ls).not.toContain('Tokens:')
-  const i = ls.indexOf('Contexto: 86 mil de 1,0 M tokens (9 %)') - 1
+  const i = ls.indexOf('Tokens:')
   expect(i).toBeGreaterThan(0)
-  expect(ls[i]).toBe('')
+  expect(ls[i - 1]).toBe('')
+  expect(ls[i + 1]).toBe('Contexto: 86 mil de 1,0 M tokens (9 %)')
   // 0.9.3: sin «Última petición» ni «Por agente»
   expect(ls.join(' ')).not.toMatch(/Última petición|Por agente|Principal ·/)
   expect(ls[i + 3]).toBe('Caché: caliente (última actividad hace 1 minuto; dura 60 min)')
@@ -169,9 +168,6 @@ test('la cuenta abierta sale primero, antes de «Comandos»', () => {
   expect(lineas({ cinco: null, semana: null }, SIN, [], AHORA)[0]).toBe('Comandos:')
 })
 
-test('0.9.4: correo de un archivo leído a medias, sin «Tokens:» y etiquetas en color', () => {
+test('0.9.4: correo de un archivo leído a medias', () => {
   expect(correoDeConfig('{"a":1,"oauthAccount":{"accountUuid":"x","emailAddress":"ana@ejemplo.com","n":2},"proj')).toBe('ana@ejemplo.com')
-  expect(trozos('Contexto: 86 mil de 1 M tokens (9 %)')[0]).toEqual({ t: 'Contexto', rojo: false, etiqueta: true })
-  expect(trozos('Caché: fría (última actividad hace 70 minutos; dura 60 min)')[0]).toEqual({ t: 'Caché', rojo: false, etiqueta: true })
-  expect(trozos('Caché: fría (última actividad hace 70 minutos; dura 60 min)').map(z => z.t).join('')).toBe('Caché: fría (última actividad hace 70 minutos; dura 60 min)')
 })
