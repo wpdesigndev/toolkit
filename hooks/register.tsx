@@ -19,7 +19,7 @@ const cerrado = atom({ plugin: 'toolkit', key: 'cerrado' } as const, false, { sh
 const pendientes = atom({ plugin: 'toolkit', key: 'pendientes' } as const, [], { shape: 'pendientes-1' })
 // 0.9.0: el correo de la cuenta abierta, para saber qué cuenta se usa si hay varias
 const cuenta = atom({ plugin: 'toolkit', key: 'cuenta' } as const, '', { shape: 'cuenta-1' })
-// 0.9.6 (jefe 18/12): avance de las tareas largas, leído de ~/.claude/progreso/*.json (los escriben los agentes)
+// 0.9.6 (18/12): avance de las tareas largas, leído de ~/.claude/progreso/*.json (los escriben los agentes)
 // 0.9.7: aviso de contexto al 25 % (una vez por sesión)
 const avisoCtx = atom({ plugin: 'toolkit', key: 'avisoCtx' } as const, false, { shape: 'avisoCtx-1' })
 const progreso = atom({ plugin: 'toolkit', key: 'progreso' } as const, [], { shape: 'progreso-1' })
@@ -142,7 +142,7 @@ async function correoCuenta($: EngineInterface) {
   return ''
 }
 
-// 0.9.4 (jefe: «no sale el correo»): si al empezar no se pudo leer, se vuelve a intentar en cada lectura
+// 0.9.4 («no sale el correo»): si al empezar no se pudo leer, se vuelve a intentar en cada lectura
 async function asegurarCuenta($: EngineInterface) {
   if (await read($, cuenta)) return
   let c = await correoCuenta($).catch(() => '')
@@ -246,7 +246,7 @@ export const TIT_CUENTA = 'Cuenta: '
 export const correoDe = (t: string) => /[^\s@<>()]+@[^\s@<>()]+\.[A-Za-z]{2,}/.exec(t)?.[0] ?? ''
 // recordatorio fijo arriba de todo: los comandos del toolkit
 export const AYUDA_COMANDOS = [
-  // 0.9.3 (jefe): cada comando con su descripción en un solo renglón
+  // 0.9.3: cada comando con su descripción en un solo renglón
   '  /parad: para todo y guarda',
   '  /revisar [proyecto]: revisa como especialista',
   '  /pendientes: la lista con novedades',
@@ -258,7 +258,7 @@ export const TIT_PROGRESO = 'Progreso:'
 export const CTX_AVISO = 25
 export const textoAvisoCtx = (p: number) => `Contexto al ${Math.round(p)} %: conviene empezar una sesión nueva (/clear o reiniciar) para gastar menos tokens.`
 // títulos de sección: en amarillo y negrita en el panel
-// 0.8.2 (jefe: «la cifra del % de los límites en rojo, para distinguirlos de un tirón, igual que el % del contexto y los minutos
+// 0.8.2 («la cifra del % de los límites en rojo, para distinguirlos de un tirón, igual que el % del contexto y los minutos
 // de la caché»): la línea se parte en trozos y las cifras van en rojo
 export type Trozo = { t: string; rojo: boolean }
 export function trozos(l: string): Trozo[] {
@@ -292,7 +292,7 @@ export function bloqueLimites(e: Estado, ahora: number): string[] {
   return out
 }
 
-// contexto y caché (0.9.3, jefe: sin «Última petición» ni «Por agente»)
+// contexto y caché (0.9.3: sin «Última petición» ni «Por agente»)
 export function bloqueTokens(e: Estado, c: Contexto, ps: readonly Paso[], ahora: number): string[] {
   const out: string[] = []
   const ult = [...ps].reverse().find(p => p.agente === 'principal')
@@ -418,7 +418,7 @@ export function instruccionesPendientes(ruta: string): string {
   ].join('\n')
 }
 
-// 0.9.8 (jefe 18/12): con la ventana de 5 h al 95 % o la semanal al 90 %, el mod manda solo lo mismo que /parad,
+// 0.9.8 (18/12): con la ventana de 5 h al 95 % o la semanal al 90 %, el mod manda solo lo mismo que /parad,
 // una vez por ventana (la clave lleva la hora de renovación, así en la ventana siguiente vuelve a valer)
 export const AUTO_5H = 95
 export const AUTO_SEMANA = 90
@@ -707,7 +707,7 @@ export const register: Register = (on, options) => {
         {ls.map(l => {
           const zs = trozos(l)
           if (zs.length > 1)
-            // 0.8.3 (jefe: «en Caché lo pusiste mal»): en una fila de cajas cada trozo se partía aparte y el rojo caía en otro sitio;
+            // 0.8.3 («en Caché lo pusiste mal»): en una fila de cajas cada trozo se partía aparte y el rojo caía en otro sitio;
             // ahora es una sola frase con las cifras en rojo dentro
             return <Text>{zs.map(z => (z.rojo ? <Text color={ROJO} weight="bold">{z.t}</Text> : z.t))}</Text>
           return <Text weight={esTitulo(l) ? 'bold' : undefined} color={esTitulo(l) ? AMARILLO : undefined} dimColor={l.startsWith('  se renueva') || l.startsWith('  hora') || l.startsWith('  · ')}>{l || ' '}</Text>
