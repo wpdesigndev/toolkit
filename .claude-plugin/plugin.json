@@ -1,6 +1,6 @@
 {
   "name": "toolkit",
-  "version": "0.9.8",
+  "version": "0.9.9",
   "description": "Panel con el correo de la cuenta abierta, «Comandos» y tus pendientes arriba, los límites de 5 h y semanal con su hora de renovación, contexto y caché (/toolkit). /parad para todo y guarda; /revisar [proyecto] revisa como especialista (sin proyecto: todos); /pendientes, /limites, /tokens y /progreso muestran cada cosa; «Progreso» con el avance de tareas largas; aviso al llegar el contexto al 25 %; /parad automático con 5 h al 95 % o semana al 90 %. Aviso por Telegram opcional.",
   "author": {
     "name": "GMETI"

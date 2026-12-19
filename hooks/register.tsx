@@ -670,7 +670,7 @@ export const register: Register = (on, options) => {
     const aviso = cx.pct >= CTX_AVISO ? textoAvisoCtx(cx.pct) : null
     if (aviso && (await $.ui.panes()).find(p => p.id === PANEL)?.isPlaced) {
       const { Text } = $.ui.resolve(e)
-      return <Text color="text-danger" weight="bold">{aviso}</Text>
+      return <Text color="error" weight="bold">{aviso}</Text>
     }
     if ((await $.ui.panes()).find(p => p.id === PANEL)?.isPlaced) return next(e)
     const p = franjaPendientes(await read($, pendientes))
@@ -679,10 +679,10 @@ export const register: Register = (on, options) => {
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box flexDirection="column">
-        {aviso ? <Text color="text-danger" weight="bold">{aviso}</Text> : null}
+        {aviso ? <Text color="error" weight="bold">{aviso}</Text> : null}
         {p ? <Text>{p}</Text> : null}
         {t ? (
-          <Text dimColor>{trozos(t).map(z => (z.rojo ? <Text color="text-danger" weight="bold" dimColor={false}>{z.t}</Text> : z.t))}</Text>
+          <Text dimColor>{trozos(t).map(z => (z.rojo ? <Text color="error" weight="bold" dimColor={false}>{z.t}</Text> : z.t))}</Text>
         ) : null}
       </Box>
     )
@@ -706,8 +706,8 @@ export const register: Register = (on, options) => {
           if (zs.length > 1)
             // 0.8.3 («en Caché lo pusiste mal»): en una fila de cajas cada trozo se partía aparte y el rojo caía en otro sitio;
             // ahora es una sola frase con las cifras en rojo dentro
-            return <Text>{zs.map(z => (z.rojo ? <Text color="text-danger" weight="bold">{z.t}</Text> : z.t))}</Text>
-          return <Text weight={esTitulo(l) ? 'bold' : undefined} color={esTitulo(l) ? 'text-warning' : undefined} dimColor={l.startsWith('  se renueva') || l.startsWith('  hora') || l.startsWith('  · ')}>{l || ' '}</Text>
+            return <Text>{zs.map(z => (z.rojo ? <Text color="error" weight="bold">{z.t}</Text> : z.t))}</Text>
+          return <Text weight={esTitulo(l) ? 'bold' : undefined} color={esTitulo(l) ? 'warning' : undefined} dimColor={l.startsWith('  se renueva') || l.startsWith('  hora') || l.startsWith('  · ')}>{l || ' '}</Text>
         })}
       </Box>
     )
