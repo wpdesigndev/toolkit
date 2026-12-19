@@ -254,9 +254,9 @@ export const AYUDA_COMANDOS = [
 export const TIT_LIMITES = 'Límites:'
 export const TIT_TOKENS = 'Tokens:'
 export const TIT_PROGRESO = 'Progreso:'
-// 0.9.7: a partir de este % de contexto se avisa de empezar una sesión nueva (gasta menos tokens)
-export const CTX_AVISO = 25
-export const textoAvisoCtx = (p: number) => `Contexto al ${Math.round(p)} %: conviene empezar una sesión nueva (/clear o reiniciar) para gastar menos tokens.`
+// 0.10.1: a partir de estos tokens de contexto se avisa de empezar una sesión nueva (antes 25 %; el resumen automático va a 300 mil)
+export const CTX_AVISO = 250000
+export const textoAvisoCtx = (t: number) => `Contexto en ${Math.round(t / 1000)} mil tokens: conviene empezar una sesión nueva (/clear o reiniciar) para gastar menos tokens.`
 // títulos de sección: en amarillo y negrita en el panel
 // 0.8.2 («la cifra del % de los límites en rojo, para distinguirlos de un tirón, igual que el % del contexto y los minutos
 // de la caché»): la línea se parte en trozos y las cifras van en rojo
@@ -472,9 +472,9 @@ async function leer($: EngineInterface, op: { pendientes: string; alParar?: stri
       pct: u.context.percent ?? c.pct,
     }))
     const cx = await read($, contexto)
-    if (cx.pct >= CTX_AVISO && !(await read($, avisoCtx))) {
+    if (cx.tokens >= CTX_AVISO && !(await read($, avisoCtx))) {
       await update($, avisoCtx, () => true)
-      await $.ui.toast(textoAvisoCtx(cx.pct), { timeoutMs: 15000 })
+      await $.ui.toast(textoAvisoCtx(cx.tokens), { timeoutMs: 15000 })
     }
   } catch {
     // sin datos de uso en este entorno
@@ -668,9 +668,9 @@ export const register: Register = (on, options) => {
   // (terminal estrecha al empezar, o cerrado a mano): pendientes arriba, límites debajo
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
-    // 0.9.7: con el contexto al 25 % o más, una línea roja recuerda empezar sesión nueva (también con el panel abierto)
+    // 0.10.1: con 250 mil tokens de contexto o más, una línea roja recuerda empezar sesión nueva (también con el panel abierto)
     const cx = await read($, contexto)
-    const aviso = cx.pct >= CTX_AVISO ? textoAvisoCtx(cx.pct) : null
+    const aviso = cx.tokens >= CTX_AVISO ? textoAvisoCtx(cx.tokens) : null
     if (aviso && (await $.ui.panes()).find(p => p.id === PANEL)?.isPlaced) {
       const { Text } = $.ui.resolve(e)
       return <Text color={ROJO} weight="bold">{aviso}</Text>

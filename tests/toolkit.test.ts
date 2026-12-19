@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { trozos, cuando, lineas, ttlMin, corto, franja, horaAviso, moverAviso, leerPendientes, franjaPendientes, instruccionesParad, esParad, instruccionesRevisar, instruccionesPendientes, bloqueLimites, bloqueTokens, correoDe, correoDeConfig, esTitulo, bloqueProgreso, leerAvance, claveParadAuto } from '../hooks/register.tsx'
+import { trozos, cuando, lineas, ttlMin, corto, franja, horaAviso, moverAviso, leerPendientes, franjaPendientes, instruccionesParad, esParad, instruccionesRevisar, instruccionesPendientes, bloqueLimites, bloqueTokens, correoDe, correoDeConfig, esTitulo, bloqueProgreso, leerAvance, claveParadAuto, CTX_AVISO, textoAvisoCtx } from '../hooks/register.tsx'
 
 const AHORA = Date.parse('2030-01-01T10:00:00')
 const SIN = { tokens: 0, ventana: 0, pct: 0 }
@@ -192,4 +192,9 @@ test('parad automático: 5 h al 95 % o semana al 90 %, una clave por ventana', (
   expect(claveParadAuto({ cinco: { pct: 95, reset: 'a' }, semana: { pct: 10, reset: 'b' } })).toBe('5h:a')
   expect(claveParadAuto({ cinco: { pct: 20, reset: 'a' }, semana: { pct: 90, reset: 'b' } })).toBe('semana:b')
   expect(claveParadAuto({ cinco: null, semana: null })).toBe(null)
+})
+
+test('aviso de contexto a los 250 mil tokens', () => {
+  expect(CTX_AVISO).toBe(250000)
+  expect(textoAvisoCtx(251400)).toBe('Contexto en 251 mil tokens: conviene empezar una sesión nueva (/clear o reiniciar) para gastar menos tokens.')
 })
