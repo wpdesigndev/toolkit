@@ -85,7 +85,7 @@ Para activarlo:
 
 También puedes pedirlo antes de llegar al límite: `/toolkit semana` (aviso cuando se renueve la semana) o `/toolkit 5h` (cuando se renueve el de 5 h). Un aviso pedido para más tarde no se adelanta aunque luego se agote el de 5 h.
 
-El estado de los límites queda en `~/.claude/toolkit-estado.json` para que Claude o tus scripts lo lean.
+El estado de los límites queda en `~/.claude/toolkit-estado.json` para que Claude o tus scripts lo lean. Si usas varias cuentas, cada una deja además el suyo, con la hora: `toolkit-estado-<carpeta de CLAUDE_CONFIG_DIR>.json`.
 
 ---
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { trozos, cuando, lineas, ttlMin, corto, franja, horaAviso, moverAviso, leerPendientes, franjaPendientes, instruccionesParad, esParad, instruccionesRevisar, instruccionesPendientes, bloqueLimites, bloqueTokens, correoDe, correoDeConfig, esTitulo, bloqueProgreso, leerAvance, claveParadAuto, CTX_AVISO, textoAvisoCtx } from '../hooks/register.tsx'
+import { archivoCuenta, trozos, cuando, lineas, ttlMin, corto, franja, horaAviso, moverAviso, leerPendientes, franjaPendientes, instruccionesParad, esParad, instruccionesRevisar, instruccionesPendientes, bloqueLimites, bloqueTokens, correoDe, correoDeConfig, esTitulo, bloqueProgreso, leerAvance, claveParadAuto, CTX_AVISO, textoAvisoCtx } from '../hooks/register.tsx'
 
 const AHORA = Date.parse('2030-01-01T10:00:00')
 const SIN = { tokens: 0, ventana: 0, pct: 0 }
@@ -170,6 +170,13 @@ test('la cuenta abierta sale primero, antes de «Comandos»', () => {
 
 test('0.9.4: correo de un archivo leído a medias', () => {
   expect(correoDeConfig('{"a":1,"oauthAccount":{"accountUuid":"x","emailAddress":"ana@ejemplo.com","n":2},"proj')).toBe('ana@ejemplo.com')
+})
+
+test('0.10.2: un archivo de estado por cuenta', () => {
+  expect(archivoCuenta('C:\\Users\\Ana\\.cuentas\\work')).toBe('toolkit-estado-work.json')
+  expect(archivoCuenta('/home/ana/.cuentas/team/')).toBe('toolkit-estado-team.json')
+  expect(archivoCuenta('/home/ana/.claude')).toBe('toolkit-estado-claude.json')
+  expect(archivoCuenta('')).toBe('toolkit-estado-claude.json')
 })
 
 test('progreso: líneas, orden, ocultar viejas y terminadas', () => {

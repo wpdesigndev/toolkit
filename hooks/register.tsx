@@ -223,12 +223,23 @@ async function avisar($: EngineInterface, e: Estado) {
 }
 
 // estado para que Claude (o una tarea) lo lea: toolkit-estado.json
-async function guardarEstado($: EngineInterface, e: Estado) {
+// y uno por cuenta, con la hora: toolkit-estado-<carpeta de configuración>.json
+export const archivoCuenta = (dir: string) => {
+  const n = dir.replace(/[\\/]+$/, '').split(/[\\/]/).pop()?.replace(/^\.+/, '').replace(/[^\w-]/g, '') || 'claude'
+  return `toolkit-estado-${n}.json`
+}
+
+async function guardarEstado($: EngineInterface, e: Estado, reciente: boolean) {
   try {
     const c = await casa($)
     if (!c) return
     const s = JSON.stringify(e)
     await $.fs.write(`${c}/.claude/toolkit-estado.json`, s)
+    // solo con una medida recién llegada: una sesión parada no debe poner hora nueva a un dato viejo
+    if (reciente) {
+      const dir = (await $.env.get('CLAUDE_CONFIG_DIR')) || ''
+      await $.fs.write(`${c}/.claude/${archivoCuenta(dir)}`, JSON.stringify({ ...e, t: await $.clock.now() }))
+    }
   } catch {
     // no se pudo escribir: no importa
   }
@@ -462,7 +473,7 @@ async function leer($: EngineInterface, op: { pendientes: string; alParar?: stri
     if (lista.length) {
       await update($, estado, () => ({ cinco: ventana(lista, 'five_hour'), semana: ventana(lista, 'seven_day') }))
       const e = await read($, estado)
-      void guardarEstado($, e)
+      void guardarEstado($, e, !!rs)
       void avisar($, e)
       void paradAuto($, e, op.alParar ?? '')
     }
