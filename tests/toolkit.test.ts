@@ -90,6 +90,17 @@ test('pendientes: lista numerada con nombre en negrita (vale la última y quita 
   expect(leerPendientes(md)).toEqual(['Primera tarea', 'Segunda tarea', 'Tercera: sale con texto'])
 })
 
+test('pendientes: subtareas en un renglón debajo de su punto, sin contarlas', () => {
+  const md = '1. **Una:** <novedad>\n   - A-1: revisar\n   - [x] A-2: hecha\n   - [ ] A-3: probar\n2. **Otra:** <novedad>\n   - B-1: subir\n\nTexto suelto\n   - no es subtarea\n'
+  const ps = leerPendientes(md)
+  expect(ps).toEqual(['Una', '- A-1: revisar', '- A-3: probar', 'Otra', '- B-1: subir'])
+  const ls = lineas({ cinco: null, semana: null }, SIN, [], AHORA, ps)
+  expect(ls.slice(5, 11)).toEqual(['Pendientes (2):', '  1. Una', '     - A-1: revisar', '     - A-3: probar', '  2. Otra', '     - B-1: subir'])
+  expect(franjaPendientes(ps)).toBe('Pendientes (2): Una · Otra')
+  expect(leerPendientes('1. Banco: mañana\n   - llevar papeles\n2. Web\n')).toEqual(['Banco', '- llevar papeles', 'Web'])
+  expect(instruccionesPendientes('C:/p.md')).toContain('SIEMPRE todas sus subtareas')
+})
+
 test('pendientes: lista numerada simple, viñetas y archivo vacío', () => {
   expect(leerPendientes('# Pendientes\n\n1. Llamar al banco: mañana\n2. Subir la web\n')).toEqual(['Llamar al banco', 'Subir la web'])
   expect(leerPendientes('- Comprar pan\n- [x] hecho\n* Revisar correo')).toEqual(['Comprar pan', 'Revisar correo'])

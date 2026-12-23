@@ -54,7 +54,11 @@ El formato más sencillo:
 1. **Llamar al banco:** esperan los papeles
 2. **Subir la web nueva**
 3. **Renovar el dominio:** vence el día 20
+   - Pedir la factura
+   - Cambiar la tarjeta
 ```
+
+Las viñetas con sangría son **subtareas**: salen debajo de su punto, cada una en un solo renglón (se corta si no cabe), y las marcadas `[x]` no salen. `/pendientes` también las muestra siempre.
 
 Sale el nombre en negrita (y el texto de después si no está entre `< >`). También vale una lista numerada normal (`1. Llamar al banco: ...`, se muestra hasta los dos puntos) o con viñetas (`- Llamar al banco`). Si el archivo tiene varias listas numeradas con nombres en negrita, se usa la última.
 

@@ -72,7 +72,9 @@ const ventana = (rs: readonly SessionRateLimit[], kind: string): Ventana | null 
 //   1. **Nombre:** texto     (lista numerada con nombre en negrita: sale el nombre, y el texto si no es <plantilla>)
 //   1. texto                 (lista numerada)
 //   - texto                  (viñetas)
+// Las viñetas con sangría debajo de un punto numerado son sus subtareas: salen detrás de él como «- texto» (las [x] no).
 // Ignora el bloque --- de cabecera. Si hay varias listas numeradas con nombre en negrita, vale la última.
+export const esSubtarea = (p: string) => p.startsWith('- ')
 export function leerPendientes(md: string): string[] {
   const ls = md.replace(/\r/g, '').split('\n')
   if (ls[0]?.trim() === '---') {
@@ -81,6 +83,11 @@ export function leerPendientes(md: string): string[] {
   }
   const limpio = (s: string) => s.replace(/\*\*|__|`/g, '').replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/\s+/g, ' ').trim()
   const corta = (s: string) => (s.length > 70 ? s.slice(0, 69).trimEnd() + '…' : s)
+
+  const subtarea = (l: string) => {
+    const m = /^\s+[-*]\s+(?!\[[xX]\])(?:\[ \]\s*)?(.+)$/.exec(l)
+    return m ? '- ' + corta(limpio(m[1] ?? '')) : null
+  }
 
   // listas numeradas con nombre en negrita, agrupadas por bloque contiguo; vale la última
   const bloques: string[][] = []
@@ -92,19 +99,26 @@ export function leerPendientes(md: string): string[] {
       const resto = limpio(m[2] ?? '')
       if (!actual) bloques.push((actual = []))
       actual.push(resto && !/^<.*>$/.test(resto) ? corta(`${nombre}: ${resto}`) : nombre)
+    } else if (actual && /^\s+[-*]\s/.test(l)) {
+      const s = subtarea(l)
+      if (s) actual.push(s)
     } else if (l.trim()) actual = null
   }
   if (bloques.length) return bloques[bloques.length - 1] ?? []
 
-  const nums = ls.map(l => /^\s*\d+[.)]\s+(.+)$/.exec(l)?.[1]).filter((x): x is string => !!x)
-  const src = nums.length ? nums : ls.map(l => /^\s*[-*]\s+(?!\[[xX]\])(.+)$/.exec(l)?.[1]).filter((x): x is string => !!x)
-  return src
-    .map(s => {
-      const t = limpio(s)
-      const i = t.indexOf(':')
-      return corta(i > 0 && i < 50 ? t.slice(0, i) : t)
-    })
-    .filter(Boolean)
+  const titulo = (s: string) => {
+    const t = limpio(s)
+    const i = t.indexOf(':')
+    return corta(i > 0 && i < 50 ? t.slice(0, i) : t)
+  }
+  const nums: string[] = []
+  for (const l of ls) {
+    const n = /^\s*\d+[.)]\s+(.+)$/.exec(l)?.[1]
+    const s = n ? titulo(n) : nums.length ? subtarea(l) : null
+    if (s) nums.push(s)
+  }
+  if (nums.length) return nums
+  return ls.map(l => /^\s*[-*]\s+(?!\[[xX]\])(.+)$/.exec(l)?.[1]).filter((x): x is string => !!x).map(titulo).filter(Boolean)
 }
 
 async function casa($: EngineInterface) {
@@ -248,7 +262,9 @@ async function guardarEstado($: EngineInterface, e: Estado, reciente: boolean) {
 // ---------- textos ----------
 export function bloquePendientes(ps: readonly string[]): string[] {
   if (!ps.length) return []
-  return [`Pendientes (${ps.length}):`, ...ps.map((p, i) => `  ${i + 1}. ${p}`)]
+  let n = 0
+  const ls = ps.map(p => (esSubtarea(p) ? `     ${p}` : `  ${++n}. ${p}`))
+  return [`Pendientes (${n}):`, ...ls]
 }
 
 export const TIT_COMANDOS = 'Comandos:'
@@ -384,7 +400,8 @@ export function franja(e: Estado, ahora: number): string | null {
 // una línea con los pendientes para la franja: «Pendientes (3): Banco · Web nueva · …»
 export function franjaPendientes(ps: readonly string[], ancho = 160): string | null {
   if (!ps.length) return null
-  let t = `Pendientes (${ps.length}): ` + ps.map(p => p.replace(/:.*$/, '')).join(' · ')
+  const puntos = ps.filter(p => !esSubtarea(p))
+  let t = `Pendientes (${puntos.length}): ` + puntos.map(p => p.replace(/:.*$/, '')).join(' · ')
   if (t.length > ancho) t = t.slice(0, ancho - 1).trimEnd() + '…'
   return t
 }
@@ -426,6 +443,7 @@ export function instruccionesPendientes(ruta: string): string {
     `pendientes: muestra la lista de pendientes del archivo ${ruta} (solo esa lista, nada de otras notas).`,
     '1. Si es rápido, mira la novedad de hoy de cada punto; si no, usa lo último anotado.',
     '2. Responde solo con la lista, en el formato que indica el archivo (mismos nombres, orden y estilo), con una frase de novedad por punto.',
+    '3. Debajo de cada punto, SIEMPRE todas sus subtareas abiertas (con su identificador si lo tienen), cada una en un solo renglón.',
   ].join('\n')
 }
 
@@ -721,7 +739,7 @@ export const register: Register = (on, options) => {
             // 0.8.3 («en Caché lo pusiste mal»): en una fila de cajas cada trozo se partía aparte y el rojo caía en otro sitio;
             // ahora es una sola frase con las cifras en rojo dentro
             return <Text>{zs.map(z => (z.rojo ? <Text color={ROJO} weight="bold">{z.t}</Text> : z.t))}</Text>
-          return <Text weight={esTitulo(l) ? 'bold' : undefined} color={esTitulo(l) ? AMARILLO : undefined} dimColor={l.startsWith('  se renueva') || l.startsWith('  hora') || l.startsWith('  · ')}>{l || ' '}</Text>
+          return <Text weight={esTitulo(l) ? 'bold' : undefined} color={esTitulo(l) ? AMARILLO : undefined} dimColor={l.startsWith('  se renueva') || l.startsWith('  hora') || l.startsWith('  · ') || l.startsWith('     - ')} wrap={l.startsWith('     - ') ? 'truncate-end' : undefined}>{l || ' '}</Text>
         })}
       </Box>
     )
