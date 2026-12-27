@@ -133,7 +133,7 @@ test('revisar y pendientes: instrucciones', () => {
   const r = instruccionesRevisar('gmeti', '')
   expect(r).toContain('revisa TODO de gmeti')
   expect(r).toContain('ESPECIALISTA')
-  expect(r).toContain('6. Arregla')
+  expect(r).toContain('6. Orden: revisar, decir y luego hacer')
   expect(instruccionesRevisar('', 'mira X')).toContain('6. Además: mira X')
   expect(instruccionesRevisar('', '')).toContain('TODOS los proyectos')
   expect(instruccionesPendientes('C:/p.md')).toContain('C:/p.md')

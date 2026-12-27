@@ -433,7 +433,7 @@ export function instruccionesRevisar(args: string, extra: string): string {
     '4. Coherencia: lo que se dice de este proyecto en los OTROS proyectos y sitios (webs, fichas, tiendas, README, redes) tiene que estar igual y al día; apunta dónde hay algo viejo o distinto.',
     '5. Repos: git status limpio y al día con su remoto.',
     ...(mas ? ['6. Además: ' + mas] : []),
-    `${mas ? '7' : '6'}. Arregla lo seguro (subiendo versión, probando y con el procedimiento de cada proyecto), pregunta lo dudoso y termina con un informe corto: qué se encontró, qué se arregló y dónde, y qué queda.`,
+    `${mas ? '7' : '6'}. Orden: revisar, decir y luego hacer. No arregles ni subas nada todavía. Compruébalo TODO antes de informar (también paneles con sesión, textos legales, FAQ, capturas y servicios en la nube); si algo no se puede comprobar, di por qué. Termina con un informe corto: qué se encontró, qué propones arreglar y una sola pregunta al final. Cuando conteste, arregla lo que apruebe (subiendo versión, probando y con el procedimiento de cada proyecto).`,
   ].join('\n')
 }
 
