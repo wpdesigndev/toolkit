@@ -58,7 +58,7 @@ El formato más sencillo:
    - Cambiar la tarjeta
 ```
 
-Las viñetas con sangría son **subtareas**: salen debajo de su punto, cada una en un solo renglón (se corta si no cabe), y las marcadas `[x]` no salen. `/pendientes` también las muestra siempre.
+Las viñetas con sangría son **subtareas**: en el panel no salen, para que se lea de un vistazo; `/pendientes` las muestra siempre debajo de su punto, menos las marcadas `[x]`.
 
 Sale el nombre en negrita (y el texto de después si no está entre `< >`). También vale una lista numerada normal (`1. Llamar al banco: ...`, se muestra hasta los dos puntos) o con viñetas (`- Llamar al banco`). Si el archivo tiene varias listas numeradas con nombres en negrita, se usa la última.
 

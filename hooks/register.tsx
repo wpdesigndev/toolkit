@@ -260,11 +260,11 @@ async function guardarEstado($: EngineInterface, e: Estado, reciente: boolean) {
 }
 
 // ---------- textos ----------
+// en el panel, solo los puntos: las subtareas distraen y ya salen con /pendientes
 export function bloquePendientes(ps: readonly string[]): string[] {
-  if (!ps.length) return []
-  let n = 0
-  const ls = ps.map(p => (esSubtarea(p) ? `     ${p}` : `  ${++n}. ${p}`))
-  return [`Pendientes (${n}):`, ...ls]
+  const puntos = ps.filter(p => !esSubtarea(p))
+  if (!puntos.length) return []
+  return [`Pendientes (${puntos.length}):`, ...puntos.map((p, i) => `  ${i + 1}. ${p}`)]
 }
 
 export const TIT_COMANDOS = 'Comandos:'

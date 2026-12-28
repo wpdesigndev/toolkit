@@ -90,12 +90,13 @@ test('pendientes: lista numerada con nombre en negrita (vale la última y quita 
   expect(leerPendientes(md)).toEqual(['Primera tarea', 'Segunda tarea', 'Tercera: sale con texto'])
 })
 
-test('pendientes: subtareas en un renglón debajo de su punto, sin contarlas', () => {
+test('pendientes: las subtareas se leen, pero no salen en el panel ni en la franja', () => {
   const md = '1. **Una:** <novedad>\n   - A-1: revisar\n   - [x] A-2: hecha\n   - [ ] A-3: probar\n2. **Otra:** <novedad>\n   - B-1: subir\n\nTexto suelto\n   - no es subtarea\n'
   const ps = leerPendientes(md)
   expect(ps).toEqual(['Una', '- A-1: revisar', '- A-3: probar', 'Otra', '- B-1: subir'])
   const ls = lineas({ cinco: null, semana: null }, SIN, [], AHORA, ps)
-  expect(ls.slice(5, 11)).toEqual(['Pendientes (2):', '  1. Una', '     - A-1: revisar', '     - A-3: probar', '  2. Otra', '     - B-1: subir'])
+  expect(ls.slice(5, 8)).toEqual(['Pendientes (2):', '  1. Una', '  2. Otra'])
+  expect(ls.some(l => /A-1|A-3|B-1/.test(l))).toBe(false)
   expect(franjaPendientes(ps)).toBe('Pendientes (2): Una · Otra')
   expect(leerPendientes('1. Banco: mañana\n   - llevar papeles\n2. Web\n')).toEqual(['Banco', '- llevar papeles', 'Web'])
   expect(instruccionesPendientes('C:/p.md')).toContain('SIEMPRE todas sus subtareas')
